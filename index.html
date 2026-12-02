@@ -66,8 +66,9 @@
                         <h1 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight">
                             Absensi5S BenWa 
                         </h1>
-                        <h1 class="text-xs sm:text-base font-bold text-slate-900 dark:text-white leading-tight">
+                        <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-tight">
                             By @gregoriusssbima
+                        </p>
                         <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                             <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
                             <span id="sync-status-text">Menghubungkan...</span>
@@ -407,13 +408,22 @@
             measurementId: "G-YF2QTF9955"
         };
 
+        function getLocalTodayDate() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
         let db = null;
         let auth = null;
         let currentUser = null;
 
         let studentsList = [];
         let selectedClass = "ALL";
-        let currentDate = new Date().toISOString().split('T')[0];
+        let currentDate = getLocalTodayDate();
+        let lastAutoDate = currentDate;
         let attendanceRecords = {};
         let officerName = "";
         let gdriveConfig = { gasUrl: "", folderName: "Absensi_5S_SMA_Bentara_Wacana" };
@@ -436,13 +446,36 @@
             return list;
         }
 
+        function syncToLocalTodayIfDayChanged() {
+            const todayLocal = getLocalTodayDate();
+            if (todayLocal !== lastAutoDate) {
+                lastAutoDate = todayLocal;
+                currentDate = todayLocal;
+                const dateInput = document.getElementById('input-date');
+                if (dateInput) dateInput.value = currentDate;
+                attendanceRecords = {};
+                ensureAttendanceStructure();
+                renderStudentList();
+                if (db && currentUser) {
+                    subscribeToDateAttendance(currentDate);
+                }
+            }
+        }
+
         async function initApp() {
+            currentDate = getLocalTodayDate();
+            lastAutoDate = currentDate;
             document.getElementById('input-date').value = currentDate;
             studentsList = buildInitialStudents();
             ensureAttendanceStructure();
             renderClassPills();
             renderStudentList();
             renderMasterStudentList();
+
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) syncToLocalTodayIfDayChanged();
+            });
+            window.addEventListener('focus', syncToLocalTodayIfDayChanged);
 
             try {
                 const app = initializeApp(firebaseConfig);
